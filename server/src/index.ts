@@ -1,23 +1,20 @@
 import express from "express";
 import cors from "cors";
-import { clients } from "./data/clients";
+import { connectDB } from "./db";
+import clientsRouter from "./routes/clients";
 
 const app = express();
 const PORT = process.env.PORT || 4000;
 
-app.use(cors());               // разрешим запросы с фронта (5173)
+app.use(cors());
 app.use(express.json());
+app.use("/api/clients", clientsRouter);
 
-// health-check
-app.get("/api/health", (_req, res) => {
-    res.json({ ok: true });
-});
+async function bootstrap() {
+    await connectDB();
+    app.listen(process.env.PORT || 4000, () =>
+        console.log("🚀 Server on", process.env.PORT || 4000)
+    );
+}
 
-// наш моковый эндпоинт
-app.get("/api/clients", (_req, res) => {
-    res.json({ items: clients });
-});
-
-app.listen(PORT, () => {
-    console.log(`API listening on http://localhost:${PORT}`);
-});
+bootstrap().catch(err => { console.error(err); process.exit(1); });
