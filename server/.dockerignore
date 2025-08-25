@@ -1,0 +1,30 @@
+# зависимости
+node_modules
+
+# сборка
+dist
+
+# IDE
+.idea
+.vscode
+
+# логи и кэш
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+*.log
+.DS_Store
+
+# git
+.git
+.gitignore
+
+# документация и мета
+README.md
+*.md
+
+# конфиги
+eslint.config.js
+.prettierrc*
+.editorconfig

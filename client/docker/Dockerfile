@@ -4,7 +4,7 @@ WORKDIR /app
 
 # ставим зависимости
 COPY package*.json ./
-RUN npm ci || npm i
+RUN --mount=type=cache,id=npm-cache,target=/root/.npm npm ci --no-audit --no-fund
 
 # копируем весь код
 COPY . .
