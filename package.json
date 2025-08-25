@@ -16,6 +16,12 @@
     "build:server": "npm run build --prefix server",
     "preview": "npm run preview --prefix client",
 
+    "db:up": "docker compose -f docker-compose.dev.yml up -d mongodb",
+    "db:down": "docker compose -f docker-compose.dev.yml down",
+    "db:re": "docker compose -f docker-compose.dev.yml down -v && docker compose -f docker-compose.dev.yml up -d mongodb",
+    "db:logs": "docker compose -f docker-compose.dev.yml logs -f mongodb",
+    "db:shell": "docker compose -f docker-compose.dev.yml exec mongodb mongosh",
+
     "docker:prod:build": "docker compose -f docker-compose.prod.yml build",
     "docker:prod:up": "docker compose -f docker-compose.prod.yml up -d",
     "docker:prod:logs": "docker compose -f docker-compose.prod.yml logs -f client",
