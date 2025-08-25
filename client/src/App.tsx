@@ -6,9 +6,7 @@ type Client = {
     email: string;
 };
 
-type ApiResponse = {
-    items: Client[];
-};
+type ApiResponse = Client[];
 
 const API_URL = "";
 
@@ -26,7 +24,7 @@ export default function App() {
                 const res = await fetch(`${API_URL}/api/clients`);
                 if (!res.ok) throw new Error(`HTTP ${res.status}`);
                 const json: ApiResponse = await res.json();
-                if (!cancelled) setData(json.items ?? []);
+                if (!cancelled) setData(json ?? []);
             } catch (e: any) {
                 if (!cancelled) setError(e?.message ?? "Unknown error");
             } finally {
