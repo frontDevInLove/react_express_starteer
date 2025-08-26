@@ -1,18 +1,21 @@
-version: "3.9"                       # версия спецификации Compose
-name: tool-time-prod                 # имя проекта (попадёт в имена сети/контейнеров/томов)
+version: "3.9"
+name: tool-time-prod
 
 # -------------------------------
 # СЕТИ
 # -------------------------------
 networks:
-  app-net:                           # общая сеть для client + server + mongodb
-    driver: bridge                   # стандартная bridge-сеть (сервисы видят друг друга по имени)
+  app-net:                         # сеть client ↔ server (внешний трафик → client → server)
+    driver: bridge
+  db-net:                          # изолированная сеть только для server ↔ mongodb
+    driver: bridge
+    internal: true                 # снаружи в неё не попасть
 
 # -------------------------------
-# ПЕРСИСТЕНТНЫЕ ДАННЫЕ
+# ТОМА
 # -------------------------------
 volumes:
-  mongo_data:                        # том с данными MongoDB (переживает перезапуски)
+  mongo_data:                      # данные БД переживают перезапуски
 
 # -------------------------------
 # СЕРВИСЫ
@@ -20,89 +23,67 @@ volumes:
 services:
 
   # -----------------------------
-  # БАЗА ДАННЫХ (MongoDB)
+  # MongoDB (с авторизацией)
   # -----------------------------
   mongodb:
     image: mongo:7
-    # Строка ниже не обязательна, но оставляем для явности:
-    # слушать все интерфейсы ВНУТРИ docker-сети (снаружи порт НЕ публикуется)
-    command: [ "mongod", "--bind_ip_all" ]
-
+    command: ["mongod", "--bind_ip_all", "--auth"]     # включаем auth
     volumes:
-      - mongo_data:/data/db          # здесь лежат данные БД
-      # Предустановка (сид) — скрипты .js/.sh выполнятся ОДИН РАЗ при пустом томе:
-      # Папка должна лежать рядом с этим compose-файлом.
-      - ./init-mongo:/docker-entrypoint-initdb.d:ro
-
-    # Проверяем, что БД готова: команда ping вернёт { ok: 1 } → статус healthy
+      - mongo_data:/data/db
+      # Одноразовые init-скрипты (выполняются ТОЛЬКО при пустом томе):
+      # В репо держим .example, а на запуске кладём реальный файл без .example
+      - ./init-mongo-prod:/docker-entrypoint-initdb.d:ro
     healthcheck:
-      test: [ "CMD-SHELL", "mongosh --quiet --eval 'db.runCommand({ ping: 1 })' || exit 1" ]
+      # Пингуем БД с логином/паролем из ENV
+      test: ["CMD-SHELL", "mongosh --quiet -u ${MONGO_USER} -p ${MONGO_PASS} --authenticationDatabase admin --eval 'db.runCommand({ ping: 1 })' || exit 1"]
       interval: 10s
       timeout: 5s
       retries: 5
       start_period: 30s
-
-    restart: unless-stopped          # авто-перезапуск, кроме ручной остановки
-    networks: [ app-net ]
+    restart: unless-stopped
+    networks: [ db-net ]
 
   # -----------------------------
-  # СЕРВЕР (API)
+  # Сервер (API)
   # -----------------------------
   server:
     build:
-      context: ./server              # Docker-контекст — папка server
-      dockerfile: docker/Dockerfile  # см. твой мультистейдж Dockerfile
-
-    # container_name можно убрать, чтобы избежать конфликтов имён при частых перезапусках
-    container_name: server-prod
-
-    environment:
-      MONGODB_URI: mongodb://mongodb:27017/app_dev
-
-    # НЕ публикуем порт наружу — сервер доступен только соседям по сети (client)
-    expose:
-      - "4000"
-
-    # Ждём, пока Mongo станет healthy (по healthcheck), прежде чем стартовать
+      context: ./server
+      dockerfile: docker/Dockerfile
+    # Значения берём из env-файла, который укажешь при запуске (--env-file .env.production)
+    env_file:
+      - ./.env.production
     depends_on:
       mongodb:
         condition: service_healthy
-
-    # Healthcheck API: предполагаем, что сервер отдаёт 200 на GET /healthz
-    # ⚠️ Убедись, что в образе есть wget/curl. Если нет — либо добавь, либо закомментируй блок.
+    expose:
+      - "4000"                                   # только внутри сетей
     healthcheck:
-      test: [ "CMD-SHELL", "wget -qO- http://localhost:4000/healthz || exit 1" ]
+      test: ["CMD-SHELL", "wget -qO- http://localhost:4000/healthz || exit 1"]
       interval: 30s
       timeout: 5s
       retries: 3
-
     restart: unless-stopped
-    networks: [ app-net ]
+    networks:
+      - app-net
+      - db-net
 
   # -----------------------------
-  # КЛИЕНТ (статический фронт на Nginx)
+  # Клиент (Nginx)
   # -----------------------------
   client:
     build:
-      context: ./client              # Docker-контекст — папка client
+      context: ./client
       dockerfile: docker/Dockerfile
-
-    container_name: client-prod
-
-    # Публикуем только фронт наружу (единая точка входа)
     ports:
-      - "80:80"
-
-    # Фронтенд должен проксировать /api → http://server:4000/ (см. nginx.conf)
+      - "80:80"                                  # единственная опубликованная точка входа
     depends_on:
       - server
-
-    # Простая проверка доступности статической страницы
     healthcheck:
-      test: [ "CMD-SHELL", "wget -qO- http://localhost/ || exit 1" ]
+      test: ["CMD-SHELL", "wget -qO- http://localhost/ || exit 1"]
       interval: 30s
       timeout: 5s
       retries: 3
-
     restart: unless-stopped
-    networks: [ app-net ]
+    networks:
+      - app-net
