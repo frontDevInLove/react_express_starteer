@@ -1,0 +1,18 @@
+version: "3.9"
+
+services:
+  scraper:
+    build:
+      context: ./server              # путь к твоему package.json и src
+      dockerfile: docker/Dockerfile.scraper # наш кастомный докерфайл
+    working_dir: /app
+    environment:
+      NODE_ENV: production
+      PUPPETEER_EXECUTABLE_PATH: /usr/bin/chromium
+    volumes:
+      - ./server/output:/app/output
+    shm_size: "1gb"  # важно для стабильности Chromium
+    restart: "no"
+
+volumes:
+  scraper_node_modules:

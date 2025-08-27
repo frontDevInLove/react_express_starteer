@@ -1,0 +1,51 @@
+#############################
+# Stage 1: builder (сборка)
+#############################
+FROM node:20.19.0-alpine AS builder
+WORKDIR /app
+
+# 1) deps -> кэшируется
+COPY package*.json ./
+RUN --mount=type=cache,id=npm-cache,target=/root/.npm npm ci --no-audit --no-fund
+
+# 2) код + билд
+COPY . .
+RUN npm run build
+
+# 3) оставить только прод-зависимости
+RUN npm prune --omit=dev
+
+
+# Базовый образ с Node.js (поддерживает arm64 и amd64)
+FROM node:20-bullseye
+
+# Ставим Chromium и нужные шрифты
+RUN apt-get update && apt-get install -y \
+    chromium \
+    fonts-liberation \
+    libatk-bridge2.0-0 \
+    libatk1.0-0 \
+    libdrm-dev \
+    libgbm-dev \
+    libxkbcommon0 \
+    libasound2 \
+    libnss3 \
+    libx11-xcb1 \
+    libxcomposite1 \
+    libxdamage1 \
+    libxrandr2 \
+    && rm -rf /var/lib/apt/lists/*
+
+# Укажем Puppeteer путь до системного chromium
+ENV PUPPETEER_EXECUTABLE_PATH=/usr/bin/chromium
+ENV NODE_ENV=production
+WORKDIR /app
+
+# нужен package.json для npm-скрипта start
+COPY --from=builder /app/package.json ./
+
+# готовый билд и прод-зависимости
+COPY --from=builder /app/dist         ./dist
+COPY --from=builder /app/node_modules ./node_modules
+
+CMD ["npm", "run", "start:scraper"]
