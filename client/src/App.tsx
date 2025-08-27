@@ -17,6 +17,10 @@ export default function App() {
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
 
+    // состояние для скрапера
+    const [scraping, setScraping] = useState(false);
+    const [imageUrl, setImageUrl] = useState<string | null>(null);
+
     useEffect(() => {
         let cancelled = false;
 
@@ -38,32 +42,81 @@ export default function App() {
         return () => { cancelled = true; };
     }, []);
 
-    if (loading) return <p style={{ padding: 16 }}>Загрузка…</p>;
-    if (error)   return <p style={{ padding: 16, color: "crimson" }}>Ошибка: {error}</p>;
-    if (!data.length) return <p style={{ padding: 16 }}>Клиентов нет</p>;
+    async function handleScrape() {
+        try {
+            setScraping(true);
+            setImageUrl(null);
+
+            const res = await fetch(`${API_URL}/api/scraper`);
+            if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        } catch (e: any) {
+            alert(`Ошибка: ${e?.message ?? "unknown"}`);
+        } finally {
+            setScraping(false);
+        }
+    }
 
     return (
         <div style={{ padding: 16 }}>
             <h1 style={{ marginBottom: 12 }}>Клиенты</h1>
-            <div style={{ overflowX: "auto" }}>
-                <table style={{ borderCollapse: "collapse", width: "100%" }}>
-                    <thead>
-                    <tr>
-                        <Th>ID</Th>
-                        <Th>Имя</Th>
-                        <Th>Email</Th>
-                    </tr>
-                    </thead>
-                    <tbody>
-                    {data.map((c) => (
-                        <tr key={c.id}>
-                            <Td>{c.id}</Td>
-                            <Td>{c.name}</Td>
-                            <Td>{c.email}</Td>
+
+            {/* таблица клиентов */}
+            {loading ? (
+                <p>Загрузка…</p>
+            ) : error ? (
+                <p style={{ color: "crimson" }}>Ошибка: {error}</p>
+            ) : !data.length ? (
+                <p>Клиентов нет</p>
+            ) : (
+                <div style={{ overflowX: "auto", marginBottom: 24 }}>
+                    <table style={{ borderCollapse: "collapse", width: "100%" }}>
+                        <thead>
+                        <tr>
+                            <Th>ID</Th>
+                            <Th>Имя</Th>
+                            <Th>Email</Th>
                         </tr>
-                    ))}
-                    </tbody>
-                </table>
+                        </thead>
+                        <tbody>
+                        {data.map((c) => (
+                            <tr key={c.id}>
+                                <Td>{c.id}</Td>
+                                <Td>{c.name}</Td>
+                                <Td>{c.email}</Td>
+                            </tr>
+                        ))}
+                        </tbody>
+                    </table>
+                </div>
+            )}
+
+            {/* блок скрапера */}
+            <div>
+                <h2 style={{ marginBottom: 8 }}>Скрапер Ozon</h2>
+                <button
+                    onClick={handleScrape}
+                    disabled={scraping}
+                    style={{
+                        padding: "8px 14px",
+                        borderRadius: 6,
+                        border: "1px solid #888",
+                        background: scraping ? "#ccc" : "#eee",
+                        cursor: scraping ? "default" : "pointer"
+                    }}
+                >
+                    {scraping ? "Работаю…" : "Сделать скрин"}
+                </button>
+
+                {imageUrl && (
+                    <div style={{ marginTop: 16 }}>
+                        <h3>Результат:</h3>
+                        <img
+                            src={imageUrl}
+                            alt="Scraper result"
+                            style={{ maxWidth: "100%", border: "1px solid #ddd" }}
+                        />
+                    </div>
+                )}
             </div>
         </div>
     );

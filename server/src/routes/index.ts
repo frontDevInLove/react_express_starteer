@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import clientsRouter from './clients';
+import scraperRouter from './scraper';
 
 export function buildRoutes() {
     const r = Router();
@@ -10,6 +11,7 @@ export function buildRoutes() {
     r.use((_req, res, next) => { res.set('Cache-Control', 'no-store'); next(); });
 
     r.use('/clients', clientsRouter);
+    r.use('/scraper', scraperRouter);
 
     return r;
 }

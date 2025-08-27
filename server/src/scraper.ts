@@ -7,7 +7,7 @@ puppeteer.use(StealthPlugin());
 // простая задержка вместо page.waitForTimeout
 const delay = (ms: number) => new Promise<void>(resolve => setTimeout(resolve, ms));
 
-async function main() {
+export async function runScraper() {
     const ua = new UserAgent({ deviceCategory: "desktop", platform: "Win32" }).toString();
     const PROXY = process.env.HTTP_PROXY || ""; // можно подставить http://user:pass@ip:port
 
@@ -76,8 +76,3 @@ async function autoScroll(page: import("puppeteer").Page) {
         });
     });
 }
-
-main().catch((e) => {
-    console.error("❌ Ошибка:", e);
-    process.exit(1);
-});
